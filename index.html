@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Somnus: Before the Blackout</title>
+<link rel="stylesheet" href="style.css">
+<style>
+:root {
+  color-scheme: dark;
+  --amber: #d3bd86;
+  --green: #76af72;
+  --glass: #183024;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #070807;
+  color: #e8e2d3;
+  font-family: "Arial Narrow", Arial, sans-serif;
+}
+
+button, input { font: inherit; }
+
+[hidden] { display: none !important; }
+
+.screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #15150f;
+}
+
+.title-screen {
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 65%, #3b3a2d 0, #171812 38%, #050606 100%);
+}
+
+.title-screen::after,
+.game::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    transparent 0,
+    transparent 3px,
+    rgba(0,0,0,.16) 4px
+  );
+  box-shadow: inset 0 0 120px #000;
+  z-index: 20;
+}
+
+.title-box {
+  text-align: center;
+  text-shadow: 0 4px 18px #000;
+}
+
+.title-box h1 {
+  margin: 0;
+  color: #9e2024;
+  font-size: clamp(64px, 11vw, 150px);
+  letter-spacing: 12px;
+  line-height: .8;
+}
+
+.title-box h2 {
+  margin: 24px 0 80px;
+  color: #ddd;
+  font-size: clamp(13px, 2vw, 24px);
+  letter-spacing: 10px;
+}
+
+.menu-button {
+  display: block;
+  width: 280px;
+  margin: 8px auto;
+  border: 0;
+  background: transparent;
+  color: #ddd;
+  padding: 12px;
+  letter-spacing: 5px;
+  cursor: pointer;
+}
+
+.menu-button:hover,
+.menu-button:focus-visible {
+  color: #fff;
+  text-shadow: 0 0 12px #bd3036;
+  outline: 1px solid #5e2525;
+}
+
+.menu-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.game {
+  position: fixed;
+  inset: 0;
+  background: #171711;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: transform .7s ease, filter .7s ease;
+  background:
+    linear-gradient(90deg, transparent 49.7%, rgba(180,160,110,.08) 50%, transparent 50.3%);
+}
+
+.scene[data-room="0"] { background-color: #27251d; }
+.scene[data-room="1"] { background-color: #1d211f; }
+.scene[data-room="2"] { background-color: #24241f; }
+
+.wall {
+  position: absolute;
+  inset: 0 0 34%;
+  background:
+    linear-gradient(90deg, transparent 9%, rgba(0,0,0,.35) 9.5%, transparent 10%,
+                        transparent 89.5%, rgba(0,0,0,.35) 90%, transparent 90.5%),
+    linear-gradient(#504936, #292820);
+  border-bottom: 6px solid #171713;
+}
+
+.floor {
+  position: absolute;
+  inset: 66% 0 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 150px, rgba(180,160,110,.09) 151px),
+    linear-gradient(#3c392d, #171713);
+}
+
+.light {
+  position: absolute;
+  top: 12%;
+  width: 22%;
+  height: 45%;
+  background: radial-gradient(ellipse at top, rgba(232,194,119,.38), transparent 68%);
+  opacity: .8;
+}
+
+.light.left { left: 14%; }
+.light.right { right: 14%; }
+
+.prop {
+  position: absolute;
+  border: 2px solid #817657;
+  background: #292820;
+  color: #cfbe93;
+  text-align: center;
+  box-shadow: 0 12px 25px #0007;
+}
+
+.prop-label {
+  position: absolute;
+  bottom: -23px;
+  width: 100%;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.workbench { left: 27%; bottom: 22%; width: 34%; height: 22%; }
+.dock { right: 11%; bottom: 40%; width: 10%; height: 24%; }
+.monitors { left: 9%; bottom: 31%; width: 38%; height: 24%; }
+.checkdesk { right: 12%; bottom: 29%; width: 29%; height: 25%; }
+.glass { left: 16%; top: 24%; width: 68%; height: 43%; background: #1c2722aa; }
+.pedestal { left: 38%; bottom: 17%; width: 24%; height: 13%; }
+.tick-tock {
+  left: 45%;
+  bottom: 30%;
+  width: 10%;
+  height: 28%;
+  border: 3px solid #b3a16f;
+  border-radius: 45% 45% 12% 12%;
+  background: #656150;
+  box-shadow: 0 0 25px #000;
+}
+.tick-tock::before,
+.tick-tock::after {
+  content: "";
+  position: absolute;
+  top: 38%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #171713;
+  border: 2px solid #a58d52;
+}
+.tick-tock::before { left: 23%; }
+.tick-tock::after { right: 23%; }
+
+.tick-tock.awake::before,
+.tick-tock.awake::after {
+  background: #ffd27a;
+  box-shadow: 0 0 14px #ffb64f;
+}
+
+.tick-tock.awake {
+  transform: rotate(45deg);
+  transform-origin: 50% 75%;
+  transition: transform .5s steps(3);
+}
+
+.hotspot {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid #8b7b5a;
+  background: rgba(12,12,9,.78);
+  color: #ddd1b4;
+  padding: 9px;
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.hotspot:hover { border-color: #dcc18b; background: #302c20; }
+
+.hotspot.ready {
+  border-color: #d8b96d;
+  color: #fff2c0;
+  box-shadow: 0 0 16px #b78f3d88;
+  animation: pulse 1.4s infinite;
+}
+
+@keyframes pulse {
+  50% { box-shadow: 0 0 28px #d4ac5eaa; }
+}
+
+.hud {
+  position: absolute;
+  z-index: 10;
+  inset: 20px 20px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.hud button {
+  pointer-events: auto;
+}
+
+.hud button,
+.checklist button,
+.close {
+  border: 1px solid #807255;
+  background: #171713dd;
+  color: #dacb9f;
+  padding: 9px 12px;
+  cursor: pointer;
+  letter-spacing: 2px;
+}
+
+.room-title {
+  font-size: 12px;
+  letter-spacing: 3px;
+  text-shadow: 0 2px 6px #000;
+}
+
+.nav {
+  position: absolute;
+  z-index: 10;
+  top: 50%;
+  width: 46px;
+  height: 70px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #d8c99f;
+  font-size: 46px;
+  cursor: pointer;
+  text-shadow: 0 2px 8px #000;
+}
+
+.nav.left { left: 10px; }
+.nav.right { right: 10px; }
+
+.status {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 38px;
+  width: min(520px, calc(100% - 40px));
+  transform: translateX(-50%);
+  border-left: 3px solid #b58c50;
+  background: #0c0d0bdd;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.panel {
+  position: absolute;
+  z-index: 15;
+  top: 50%;
+  left: 50%;
+  width: min(560px, calc(100% - 30px));
+  max-height: calc(100% - 30px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid #817252;
+  background: linear-gradient(145deg, #302d23, #111310);
+  box-shadow: 0 20px 70px #000;
+  padding: 24px;
+}
+
+.panel h2 {
+  margin-top: 0;
+  letter-spacing: 4px;
+  text-align: center;
+}
+
+.close {
+  position: absolute;
+  right: 10px;
+  top: 9px;
+  border: 0;
+  font-size: 22px;
+}
+
+.checklist ol {
+  padding-left: 25px;
+  line-height: 1.7;
+}
+
+.checklist li.done {
+  color: #87b280;
+  text-decoration: line-through;
+}
+
+.vdeck {
+  width: min(430px, calc(100% - 30px));
+  text-align: center;
+}
+
+.crt {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  border: 8px solid #151712;
+  background: radial-gradient(#1b3a29, #09120d);
+  color: #92bc86;
+  font-family: monospace;
+  text-shadow: 0 0 8px #75c879;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.slot {
+  min-height: 58px;
+  border: 1px solid #847452;
+  background: #171812;
+  color: #cbbd96;
+  cursor: pointer;
+}
+
+.card {
+  display: inline-block;
+  margin: 12px auto 0;
+  width: 170px;
+  height: 86px;
+  border: 2px solid #99bed5;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #397fab, #183f61);
+  color: #eaf5ff;
+  cursor: pointer;
+  text-align: center;
+  padding-top: 24px;
+  letter-spacing: 3px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.calibration h3 { color: #d1b979; letter-spacing: 3px; }
+
+.gauge {
+  position: relative;
+  height: 22px;
+  border: 1px solid #796d50;
+  background: #11130f;
+  margin: 20px 0 10px;
+}
+
+.gauge-green {
+  position: absolute;
+  left: 85%;
+  width: 5%;
+  height: 100%;
+  background: #78a566;
+  box-shadow: 0 0 12px #78a566;
+}
+
+.needle {
+  position: absolute;
+  top: -5px;
+  left: 0;
+  width: 4px;
+  height: 32px;
+  background: #f3dba5;
+  box-shadow: 0 0 8px #f3dba5;
+}
+
+.wind {
+  display: block;
+  margin: 12px auto;
+  width: 180px;
+  border: 1px solid #9b8558;
+  background: #2c291f;
+  color: #decfa8;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.wave {
+  width: 100%;
+  height: 130px;
+  margin: 12px 0;
+  border: 6px solid #101310;
+  background: #09130c;
+  overflow: hidden;
+}
+
+.wave svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dial {
+  display: grid;
+  grid-template-columns: 100px 1fr 60px;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+
+.dial input { width: 100%; }
+
+.dialogue {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: 100px;
+  width: min(590px, calc(100% - 30px));
+  transform: translateX(-50%);
+  border-left: 3px solid #c69b5c;
+  background: #090a08ee;
+  padding: 15px 20px;
+}
+
+.dialogue strong {
+  color: #c69b5c;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.fade {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease;
+}
+
+.fade.active,
+.fade.is-active { opacity: 1; }
+
+.clock-out-terminal {
+  position: absolute;
+  z-index: 12;
+  border: 1px solid #d8b96d;
+  background: rgba(12,12,9,.78);
+  color: #fff2c0;
+  padding: 9px;
+  cursor: pointer;
+  letter-spacing: 2px;
+  box-shadow: 0 0 28px #d4ac5eaa;
+  animation: pulse 1.4s infinite;
+}
+
+.night-card {
+  position: absolute;
+  z-index: 41;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: #050605;
+  color: #d7c59e;
+  letter-spacing: 5px;
+}
+
+.night-card h1 { font-size: clamp(24px, 5vw, 70px); }
+</style>
+</head>
+<body>
+
+<section class="screen title-screen" id="title">
+  <div class="title-box">
+    <h1>SOMNUS:</h1>
+    <h2>BEFORE THE BLACKOUT</h2>
+    <button class="menu-button" id="new-game">NEW GAME</button>
+    <button class="menu-button" id="continue-game" disabled>CONTINUE</button>
+  </div>
+</section>
+
+<main class="game" id="game" hidden>
+  <section class="scene" id="scene" data-room="0">
+    <div class="wall"></div>
+    <div class="floor"></div>
+    <div class="light left"></div>
+    <div class="light right"></div>
+
+    <button class="nav left" id="previous" aria-label="Previous room">‹</button>
+    <button class="nav right" id="next" aria-label="Next room">›</button>
+
+    <div class="hud">
+      <div>
+        <button id="checklist-button">SHIFT CHECKLIST</button>
+        <button id="vdeck-button">V-DECK</button>
+      </div>
+      <div class="room-title" id="room-name">JUNIOR TECH STATION</div>
+    </div>
+
+    <div id="room-props"></div>
+    <div id="hotspots"></div>
+  </section>
+
+  <div class="status" id="status">Leo's atrium station is quiet. May 1994.</div>
+
+  <aside class="panel checklist" id="checklist" hidden>
+    <button class="close" data-close="checklist">×</button>
+    <h2>MANDATORY TASKS</h2>
+    <ol id="checklist-items">
+      <li id="task-access">Retrieve the V-Deck and insert the Blue Basic Access Card into Slot Alpha.</li>
+      <li id="task-inspection">Inspect Tick-Tock's mainspring tension and optical sensors.</li>
+      <li id="task-sync">Synchronize Tick-Tock's internal clockwork frequency.</li>
+    </ol>
+  </aside>
+
+  <aside class="panel vdeck" id="vdeck" hidden>
+    <button class="close" data-close="vdeck">×</button>
+    <h2>V-DECK</h2>
+    <div class="crt" id="vdeck-screen">
+      <div>
+        DEVICE NOT DOCKED<br>
+        <small id="vdeck-hint">Visit the workbench dock.</small>
+      </div>
+    </div>
+    <div class="slots">
+      <button class="slot" id="slot-alpha">SLOT ALPHA<br><span id="alpha-status">EMPTY</span></button>
+      <button class="slot" disabled>SLOT BETA<br>EMPTY</button>
+    </div>
+    <div id="card" class="card" hidden>BASIC ACCESS<br>BLUE</div>
+  </aside>
+
+  <aside class="panel calibration" id="calibration" hidden>
+    <button class="close" id="calibration-close" type="button">×</button>
+    <h2>TICK-TOCK CALIBRATION</h2>
+    <p id="calibration-step">STEP 1 / 2 · MAINSPRING</p>
+
+    <section id="tension-stage">
+      <h3>01 · MAINSPRING TENSION</h3>
+      <p>Hold the lever, then release inside the green 85–90% zone.</p>
+      <div class="gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="gauge-green"></div>
+        <div class="needle" id="tension-needle"></div>
+      </div>
+      <output id="tension-value">0%</output>
+      <button class="wind" id="wind-lever">HOLD TO WIND</button>
+      <p id="tension-feedback">Release between 85% and 90%.</p>
+    </section>
+
+    <section id="frequency-stage" hidden>
+      <h3>02 · FREQUENCY ALIGNMENT</h3>
+      <button class="wind" id="connect-vdeck">CONNECT V-DECK PRONGS</button>
+      <div class="wave" id="wave-screen" hidden>
+        <svg viewBox="0 0 400 130">
+          <path id="reference-wave" fill="none" stroke="#79a96e" stroke-width="2"></path>
+          <path id="player-wave" fill="none" stroke="#d1cd78" stroke-width="2"></path>
+        </svg>
+      </div>
+      <label class="dial">
+        <span>Frequency</span>
+        <input id="frequency-dial" type="range" min="40" max="80" step=".1" value="53">
+        <output id="frequency-value">53.0 Hz</output>
+      </label>
+      <label class="dial">
+        <span>Phase</span>
+        <input id="phase-dial" type="range" min="0" max="360" value="180">
+        <output id="phase-value">180°</output>
+      </label>
+      <p>Alignment: <output id="alignment-value">0%</output></p>
+      <p id="frequency-feedback">Connect the V-Deck prongs to begin.</p>
+    </section>
+    <div id="calibration-figure"></div>
+    <p id="calibration-message"></p>
+  </aside>
+
+  <aside class="dialogue end-shift-dialogue" id="end-shift-dialogue" hidden>
+    <strong class="end-shift-dialogue__speaker">INTERCOM · ELENA ROSTOVA</strong>
+    <p id="end-shift-line"></p>
+  </aside>
+
+  <div class="fade" id="fade"></div>
+  <div class="fade end-shift-fade" id="end-shift-fade"></div>
+  <section class="night-card night-two-card" id="night-two-card" hidden>
+    <h1>MAY 28, 1994 —<br>NIGHT 2: HIGH VOLTAGE</h1>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = selector => document.querySelector(selector);
+
+  const title = $("#title");
+  const game = $("#game");
+  const scene = $("#scene");
+  const roomProps = $("#room-props");
+  const roomTitle = $("#room-name");
+  const status = $("#status");
+  const checklist = $("#checklist");
+  const vdeck = $("#vdeck");
+  const continueButton = $("#continue-game");
+
+  const SAVE_KEY = "somnus_save_data";
+
+  let room = 0;
+  let deckRetrieved = false;
+  let blueCardAcquired = false;
+  let cardInserted = false;
+  let mainspring = 0;
+  let winding = false;
+  let mainspringDone = false;
+  let sensorsDone = false;
+  let connected = false;
+  let synced = false;
+  let clockedOut = false;
+  let ticking = null;
+  let audioContext = null;
+
+  const rooms = [
+    "JUNIOR TECH STATION",
+    "GUEST RECEPTION / SECURITY BOOTH",
+    "CLOCKWORK CALIBRATION BAY"
+  ];
+
+  function ensureAudio() {
+    if (!audioContext) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (Context) audioContext = new Context();
+    }
+    if (audioContext?.state === "suspended") audioContext.resume();
+  }
+
+  function tick(frequency = 700, duration = .06) {
+    if (!audioContext) return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(frequency, now);
+    gain.gain.setValueAtTime(.025, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+  }
+
+  function refreshContinue() {
+    let save = null;
+    try {
+      save = JSON.parse(localStorage.getItem(SAVE_KEY));
+    } catch {}
+    continueButton.disabled = !save;
+  }
+
+  function saveGame() {
+    try {
+      const existing = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        ...existing,
+        night: 1,
+        deckRetrieved,
+        blueCardAcquired,
+        cardInserted,
+        synced,
+        blueCardUnlocked: cardInserted
+      }));
+    } catch (error) {
+      console.error("Could not save Night One progress.", error);
+    }
+    refreshContinue();
+  }
+
+  function startGame() {
+    title.hidden = true;
+    game.hidden = false;
+    ensureAudio();
+    $("#vdeck-hint").textContent = deckRetrieved
+      ? "V-Deck retrieved. Slot Alpha is available."
+      : "Visit the workbench dock.";
+    $("#alpha-status").textContent = cardInserted ? "BLUE CARD" : "EMPTY";
+    $("#card").hidden = !blueCardAcquired || cardInserted;
+    if (cardInserted) {
+      $("#vdeck-screen").innerHTML =
+        "<div>ACCESS ACCEPTED<br><small>CALIBRATION BAY UNLOCKED</small></div>";
+    }
+    renderRoom();
+  }
+
+  $("#new-game").addEventListener("click", () => {
+    room = 0;
+    deckRetrieved = false;
+    blueCardAcquired = false;
+    cardInserted = false;
+    synced = false;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      night: 1,
+      chapter: "Chapter 1",
+      subLevel: "Sub-Level 1",
+      blueCardUnlocked: false,
+      deckRetrieved: false,
+      blueCardAcquired: false,
+      cardInserted: false,
+      synced: false
+    }));
+    startGame();
+  });
+
+  continueButton.addEventListener("click", () => {
+    try {
+      const save = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (save) {
+        deckRetrieved = Boolean(save.deckRetrieved);
+        blueCardAcquired = Boolean(save.blueCardAcquired);
+        cardInserted = Boolean(save.cardInserted);
+        synced = Boolean(save.synced);
+        $("#task-access").classList.toggle("done", deckRetrieved && cardInserted);
+        $("#task-access").classList.toggle("is-complete", deckRetrieved && cardInserted);
+        $("#task-sync").classList.toggle("done", synced);
+        $("#task-sync").classList.toggle("is-complete", synced);
+      }
+    } catch {}
+    startGame();
+  });
+
+  function renderRoom() {
+    roomProps.innerHTML = "";
+    scene.dataset.room = room;
+    roomTitle.textContent = rooms[room];
+    status.textContent =
+      room === 0 ? "Leo's atrium station is orderly and quiet." :
+      room === 1 ? "Reception monitors display empty corridors." :
+      "Tick-Tock stands motionless behind the observation glass.";
+
+    if (room === 0) {
+      roomProps.innerHTML = `
+        <div class="prop workbench"><b>LEO'S WORKBENCH</b><span class="prop-label">TACTILE NODE</span></div>
+        <div class="prop dock"><b>V-DECK</b><span class="prop-label">CHARGING DOCK</span></div>
+      `;
+      roomProps.querySelector(".workbench").style.left = "27%";
+      roomProps.querySelector(".workbench").style.bottom = "22%";
+      roomProps.querySelector(".workbench").style.width = "34%";
+      roomProps.querySelector(".workbench").style.height = "22%";
+
+      const bench = roomProps.querySelector(".workbench");
+      bench.addEventListener("click", () => {
+        if (!blueCardAcquired) {
+          blueCardAcquired = true;
+          status.textContent = "You retrieve the Basic Access Card (Blue).";
+          $("#card").hidden = false;
+          tick(680);
+          saveGame();
+        } else {
+          status.textContent = "Leo's workbench is clear.";
+        }
+      });
+
+      const dock = roomProps.querySelector(".dock");
+      dock.addEventListener("click", () => {
+        deckRetrieved = true;
+        $("#vdeck-hint").textContent = "V-Deck retrieved. Slot Alpha is available.";
+        status.textContent = "You retrieve the V-Deck from the charging dock.";
+        tick(520);
+        saveGame();
+      });
+
+    }
+
+    if (room === 1) {
+      roomProps.innerHTML = `
+        <div class="prop monitors"><b>MONOCHROME CRT BANK</b></div>
+        <div class="prop checkdesk"><b>SHIFT CHECKLIST</b></div>
+      `;
+      roomProps.querySelector(".monitors").addEventListener("click", () => {
+        status.textContent = "Six corridor feeds show dark, empty hallways.";
+      });
+      roomProps.querySelector(".checkdesk").addEventListener("click", () => {
+        status.textContent = "Tonight's checklist is clipped securely to the reception desk.";
+      });
+    }
+
+    if (room === 2) {
+      roomProps.innerHTML = `
+        <div class="prop glass"><b>TICK-TOCK · OBSERVATION CHAMBER</b></div>
+        <div class="prop tick-tock ${synced ? "awake" : ""}" id="tick-tock"></div>
+        <div class="prop pedestal"><b>MAINTENANCE PEDESTAL</b></div>
+      `;
+      roomProps.querySelector(".pedestal").addEventListener("click", openCalibration);
+      roomProps.querySelector(".glass").addEventListener("click", openCalibration);
+
+      const pedestal = roomProps.querySelector(".pedestal");
+      pedestal.classList.add("hotspot");
+      pedestal.style.cursor = "pointer";
+      pedestal.style.top = "auto";
+    }
+  }
+
+  function navigate(direction) {
+    const target = (room + direction + rooms.length) % rooms.length;
+
+    if (target === 2 && !cardInserted) {
+      status.textContent =
+        "The pneumatic door is locked. Insert the Blue access card into Slot Alpha.";
+      tick(220, .12);
+      return;
+    }
+
+    room = target;
+    renderRoom();
+  }
+
+  $("#previous").addEventListener("click", () => navigate(-1));
+  $("#next").addEventListener("click", () => navigate(1));
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      $("#vdeck").hidden = !$("#vdeck").hidden;
+    }
+    if (event.key === "Escape") {
+      document.querySelectorAll(".panel").forEach(panel => panel.hidden = true);
+    }
+    if (event.key === "ArrowLeft") navigate(-1);
+    if (event.key === "ArrowRight") navigate(1);
+  });
+
+  $("#checklist-button").addEventListener("click", () => {
+    checklist.hidden = !checklist.hidden;
+  });
+
+  $("#vdeck-button").addEventListener("click", () => {
+    vdeck.hidden = !vdeck.hidden;
+  });
+
+  document.querySelectorAll("[data-close]").forEach(button => {
+    button.addEventListener("click", () => {
+      $(`#${button.dataset.close}`).hidden = true;
+    });
+  });
+
+  $("#slot-alpha").addEventListener("click", () => {
+    if (!deckRetrieved) {
+      status.textContent = "Retrieve the V-Deck from the Junior Tech Station.";
+    } else if (!blueCardAcquired) {
+      status.textContent = "Pick up the Basic Access Card (Blue) from Leo's workbench.";
+    } else {
+      cardInserted = true;
+      $("#alpha-status").textContent = "BLUE CARD";
+      $("#vdeck-screen").innerHTML =
+        "<div>ACCESS ACCEPTED<br><small>CALIBRATION BAY UNLOCKED</small></div>";
+      $("#card").hidden = true;
+      updateTasks();
+      saveGame();
+      status.textContent =
+        "The card locks into Slot Alpha. The pneumatic bulkhead unlocks.";
+      tick(520);
+    }
+  });
+
+  $("#card").addEventListener("click", () => {
+    $("#slot-alpha").click();
+  });
+
+  function updateTasks() {
+    $("#task-access").classList.toggle("done", deckRetrieved && cardInserted);
+    $("#task-access").classList.toggle("is-complete", deckRetrieved && cardInserted);
+  }
+
+  window.addEventListener("calibrationComplete", () => {
+    synced = true;
+    const tickTock = $("#tick-tock");
+    tickTock?.classList.add("awake");
+    status.textContent =
+      "Tick-Tock completes its alignment and turns toward the observation glass.";
+    saveGame();
+  });
+
+  function openCalibration() {
+    if (!cardInserted) {
+      status.textContent = "The observation terminal is inaccessible. Unlock Slot Alpha.";
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("calibrationOpen"));
+  }
+
+  refreshContinue();
+})();
+</script>
+<script src="calibration.js"></script>
+<script src="endOfShift.js"></script>
+</body>
+</html>
